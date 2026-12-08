@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Contagem G1</title>
+<style>
+:root{--verde:#0f6a4a;--fundo:#f4f6f5;--card:#fff;--txt:#1b1f1d;--sub:#5d6b64;--linha:#dfe5e2;--amar:#fff2cc;--ok:#1f8a4c;--erro:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.35 -apple-system,system-ui,sans-serif;background:var(--fundo);color:var(--txt);padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:var(--verde);color:#fff;padding:12px 16px calc(10px);padding-top:max(12px,env(safe-area-inset-top))}
+header h1{margin:0;font-size:18px}
+header p{margin:2px 0 0;font-size:13px;opacity:.85}
+.voltar{background:none;border:0;color:#fff;font-size:15px;padding:0;margin-bottom:4px}
+main{padding:12px 16px 40px}
+.secao{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:14px;margin-bottom:8px;font-size:16px;color:var(--txt)}
+.secao small{color:var(--sub)}
+.feito{border-color:var(--ok)}
+.feito small{color:var(--ok);font-weight:600}
+.barra{height:6px;background:var(--linha);border-radius:3px;margin:10px 0 14px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--ok)}
+input[type=search]{width:100%;padding:12px;font-size:16px;border:1px solid var(--linha);border-radius:10px;margin-bottom:10px}
+.item{background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:12px;margin-bottom:10px}
+.item.contado{border-left:6px solid var(--ok)}
+.nome{font-weight:600}
+.ean{color:var(--sub);font-size:13px;margin:2px 0 8px;font-variant-numeric:tabular-nums}
+.linha{display:flex;gap:8px}
+.linha input{flex:1;min-width:0;font-size:20px;padding:10px;border:1px solid var(--linha);border-radius:10px;background:var(--amar);text-align:center}
+.linha button{flex:0 0 auto;border:1px solid var(--linha);background:#fff;border-radius:10px;padding:0 12px;font-size:14px;color:var(--txt)}
+.obs{width:100%;margin-top:8px;padding:8px;font-size:15px;border:1px solid var(--linha);border-radius:8px}
+.estado{font-size:12px;color:var(--sub);margin-top:6px;min-height:15px}
+.estado.ok{color:var(--ok)}.estado.erro{color:var(--erro)}
+.aviso{background:#fff;border:1px solid var(--linha);border-radius:12px;padding:14px;color:var(--sub)}
+.dicas{font-size:14px;color:var(--sub);margin:0 0 14px;padding-left:18px}
+</style>
+</head>
+<body>
+<header id="topo"><h1>Contagem de parados · Glória 1</h1><p id="sub">Carregando…</p></header>
+<main id="tela"><div class="aviso">Carregando a lista…</div></main>
+<script>
+const URL_SCRIPT = "__URL_SCRIPT__";
+let dados = null, abaAtual = null;
+const tela = document.getElementById("tela"), topo = document.getElementById("topo");
+
+function el(tag, attrs, ...filhos) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) { if (k === "class") e.className = attrs[k]; else if (k.startsWith("on")) e[k] = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  for (const f of filhos) if (f != null) e.append(f);
+  return e;
+}
+async function chamar(corpo) {
+  const r = await fetch(URL_SCRIPT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(corpo) });
+  const j = await r.json();
+  if (j.erro) throw new Error(j.erro);
+  return j;
+}
+const contados = s => s.itens.filter(i => i.qt !== null && i.qt !== "").length;
+
+function cabecalho(titulo, sub, voltar) {
+  topo.replaceChildren(
+    voltar ? el("button", { class: "voltar", onclick: inicio }, "‹ Seções") : "",
+    el("h1", {}, titulo), el("p", {}, sub));
+}
+
+function inicio() {
+  abaAtual = null;
+  const tot = dados.secoes.reduce((a, s) => a + s.itens.length, 0);
+  const feitos = dados.secoes.reduce((a, s) => a + contados(s), 0);
+  cabecalho("Contagem de parados · Glória 1", `${feitos} de ${tot} produtos contados`);
+  tela.replaceChildren(
+    el("ol", { class: "dicas" },
+      el("li", {}, "Escolha uma seção e termine antes de abrir outra."),
+      el("li", {}, "Conte a loja e o estoque dos fundos, unidade por unidade."),
+      el("li", {}, "Não achou o produto? Toque em \"Não achei\" (fica 0)."),
+      el("li", {}, "Vencido ou amassado: conte junto e escreva em Obs.")),
+    el("div", { class: "barra" }, el("i", { style: `width:${tot ? feitos * 100 / tot : 0}%` })),
+    ...dados.secoes.map(s => {
+      const c = contados(s), n = s.itens.length;
+      return el("button", { class: "secao" + (c === n ? " feito" : ""), onclick: () => abrir(s.aba) },
+        el("span", {}, s.aba), el("small", {}, c === n ? "pronta ✓" : `${c}/${n}`));
+    }));
+  window.scrollTo(0, 0);
+}
+
+function abrir(aba) {
+  abaAtual = aba;
+  const s = dados.secoes.find(x => x.aba === aba);
+  const sub = () => `${contados(s)} de ${s.itens.length} contados`;
+  cabecalho(aba, sub(), true);
+  const busca = el("input", { type: "search", placeholder: "Buscar nome ou código de barras" });
+  const lista = el("div");
+  const cartoes = s.itens.map(it => {
+    const qt = el("input", { type: "number", inputmode: "decimal", min: "0", step: "any", placeholder: "Qt" });
+    if (it.qt !== null && it.qt !== "") qt.value = it.qt;
+    const obs = el("input", { class: "obs", type: "text", placeholder: "Obs (vencido, outro sabor…)", maxlength: "200" });
+    obs.value = it.obs || "";
+    const est = el("div", { class: "estado" });
+    const card = el("div", { class: "item" + (qt.value !== "" ? " contado" : "") });
+    async function salvar() {
+      const v = qt.value.trim().replace(",", ".");
+      if (v !== "" && (isNaN(Number(v)) || Number(v) < 0)) { est.className = "estado erro"; est.textContent = "Digite só número."; return; }
+      if (v === String(it.qt ?? "") && obs.value === (it.obs || "")) return;
+      est.className = "estado"; est.textContent = "Salvando…";
+      try {
+        await chamar({ acao: "salvar", aba, id: it.id, qt: v, obs: obs.value });
+        it.qt = v === "" ? null : Number(v); it.obs = obs.value;
+        card.classList.toggle("contado", v !== "");
+        est.className = "estado ok"; est.textContent = "Salvo ✓";
+        topo.querySelector("p").textContent = sub();
+      } catch (e) { est.className = "estado erro"; est.textContent = "Não salvou. Toque fora do campo de novo. (" + e.message + ")"; }
+    }
+    qt.onchange = salvar; obs.onchange = salvar;
+    qt.onkeydown = e => { if (e.key === "Enter") qt.blur(); };
+    const nao = el("button", { onclick: () => { qt.value = "0"; salvar(); } }, "Não achei");
+    card.append(el("div", { class: "nome" }, it.nome), el("div", { class: "ean" }, it.ean), el("div", { class: "linha" }, qt, nao), obs, est);
+    card.dataset.busca = (it.nome + " " + it.ean).toLowerCase();
+    return card;
+  });
+  busca.oninput = () => { const q = busca.value.trim().toLowerCase(); cartoes.forEach(c => c.style.display = !q || c.dataset.busca.includes(q) ? "" : "none"); };
+  lista.append(...cartoes);
+  tela.replaceChildren(busca, lista, el("button", { class: "secao", onclick: inicio }, el("span", {}, "‹ Voltar às seções"), ""));
+  window.scrollTo(0, 0);
+}
+
+async function carregar() {
+  if (URL_SCRIPT.startsWith("__")) { tela.replaceChildren(el("div", { class: "aviso" }, "Portal em preparação. Volte em alguns minutos.")); document.getElementById("sub").textContent = ""; return; }
+  try { dados = await chamar({ acao: "lista" }); inicio(); }
+  catch (e) { tela.replaceChildren(el("div", { class: "aviso" }, "Não consegui abrir a lista. Confira a internet e recarregue a página. (" + e.message + ")")); }
+}
+carregar();
+</script>
+</body>
+</html>
