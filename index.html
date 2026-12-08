@@ -73,7 +73,7 @@ function inicio() {
       el("li", {}, "Escolha uma seção e termine antes de abrir outra."),
       el("li", {}, "Conte a loja e o estoque dos fundos, unidade por unidade."),
       el("li", {}, "Não achou o produto? Toque em \"Não achei\" (fica 0)."),
-      el("li", {}, "Vencido ou amassado: conte junto e escreva em Obs.")),
+      el("li", {}, "Dúvida, vencido ou amassado: chame o adulto ao lado.")),
     el("div", { class: "barra" }, el("i", { style: `width:${tot ? feitos * 100 / tot : 0}%` })),
     ...dados.secoes.map(s => {
       const c = contados(s), n = s.itens.length;
@@ -93,27 +93,25 @@ function abrir(aba) {
   const cartoes = s.itens.map(it => {
     const qt = el("input", { type: "number", inputmode: "decimal", min: "0", step: "any", placeholder: "Qt" });
     if (it.qt !== null && it.qt !== "") qt.value = it.qt;
-    const obs = el("input", { class: "obs", type: "text", placeholder: "Obs (vencido, outro sabor…)", maxlength: "200" });
-    obs.value = it.obs || "";
     const est = el("div", { class: "estado" });
     const card = el("div", { class: "item" + (qt.value !== "" ? " contado" : "") });
     async function salvar() {
       const v = qt.value.trim().replace(",", ".");
       if (v !== "" && (isNaN(Number(v)) || Number(v) < 0)) { est.className = "estado erro"; est.textContent = "Digite só número."; return; }
-      if (v === String(it.qt ?? "") && obs.value === (it.obs || "")) return;
+      if (v === String(it.qt ?? "")) return;
       est.className = "estado"; est.textContent = "Salvando…";
       try {
-        await chamar({ acao: "salvar", aba, id: it.id, qt: v, obs: obs.value });
-        it.qt = v === "" ? null : Number(v); it.obs = obs.value;
+        await chamar({ acao: "salvar", aba, id: it.id, qt: v });
+        it.qt = v === "" ? null : Number(v);
         card.classList.toggle("contado", v !== "");
         est.className = "estado ok"; est.textContent = "Salvo ✓";
         topo.querySelector("p").textContent = sub();
       } catch (e) { est.className = "estado erro"; est.textContent = "Não salvou. Toque fora do campo de novo. (" + e.message + ")"; }
     }
-    qt.onchange = salvar; obs.onchange = salvar;
+    qt.onchange = salvar;
     qt.onkeydown = e => { if (e.key === "Enter") qt.blur(); };
     const nao = el("button", { onclick: () => { qt.value = "0"; salvar(); } }, "Não achei");
-    card.append(el("div", { class: "nome" }, it.nome), el("div", { class: "ean" }, it.ean), el("div", { class: "linha" }, qt, nao), obs, est);
+    card.append(el("div", { class: "nome" }, it.nome), el("div", { class: "ean" }, it.ean), el("div", { class: "linha" }, qt, nao), est);
     card.dataset.busca = (it.nome + " " + it.ean).toLowerCase();
     return card;
   });
